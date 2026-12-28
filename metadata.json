@@ -1,0 +1,6 @@
+{
+  "name": "Khmer Drama Vault",
+  "description": "វេទិកាទស្សនារឿងភាគខ្មែរ និងថតវីដេអូ Dark Cinema ជាមួយការភ្ជាប់ Google Drive ដោយគ្មាន API Key និងប្រព័ន្ធ AI Auto-Title",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

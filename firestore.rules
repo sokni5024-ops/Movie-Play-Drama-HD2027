@@ -1,0 +1,309 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all for every unmatched path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Strict RBAC admin check reading users/{uid}.role == "ADMIN"
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN';
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['appName', 'maintenanceMode', 'updatedAt'])
+        && data.keys().hasOnly([
+          'appName', 'logoUrl', 'logoText', 'announcement', 'maintenanceMode',
+          'maintenanceMessage', 'khqrImageUrl', 'khqrAccountName', 'khqrBankName',
+          'khqrAccountNumber', 'defaultLanguage', 'defaultTheme', 'updatedAt'
+        ])
+        && data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80
+        && data.maintenanceMode is bool
+        && data.updatedAt is number
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 500000))
+        && (!('logoText' in data) || (data.logoText is string && data.logoText.size() <= 12))
+        && (!('announcement' in data) || (data.announcement is string && data.announcement.size() <= 300))
+        && (!('maintenanceMessage' in data) || (data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300))
+        && (!('khqrImageUrl' in data) || (data.khqrImageUrl is string && data.khqrImageUrl.size() <= 500000))
+        && (!('khqrAccountName' in data) || (data.khqrAccountName is string && data.khqrAccountName.size() <= 80))
+        && (!('khqrBankName' in data) || (data.khqrBankName is string && data.khqrBankName.size() <= 80))
+        && (!('khqrAccountNumber' in data) || (data.khqrAccountNumber is string && data.khqrAccountNumber.size() <= 40))
+        && (!('defaultLanguage' in data) || data.defaultLanguage in ['km', 'en'])
+        && (!('defaultTheme' in data) || data.defaultTheme in ['dark', 'light']);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'walletBalance', 'expiresAt', 'banned', 'inviteCode', 'createdAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'walletBalance', 'expiresAt',
+          'banned', 'inviteCode', 'referredBy', 'createdAt', 'lastSeenAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.role in ['USER', 'ADMIN']
+        && data.walletBalance is number && data.walletBalance >= 0
+        && data.expiresAt is number && data.expiresAt >= 0
+        && data.banned is bool
+        && data.inviteCode is string && data.inviteCode.size() <= 32
+        && data.createdAt is number
+        && (!('referredBy' in data) || (data.referredBy is string && data.referredBy.size() <= 64))
+        && (!('lastSeenAt' in data) || data.lastSeenAt is number);
+    }
+
+    function isValidFolder(data) {
+      return data.keys().hasAll(['id', 'title', 'featured', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'title', 'khmerTitle', 'englishTitle', 'genre', 'synopsis',
+          'thumbnailUrl', 'driveUrl', 'driveFolderId', 'driveViewMode',
+          'featured', 'published', 'orderIndex', 'views', 'episodes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.featured is bool
+        && data.published is bool
+        && data.createdAt is number
+        && data.updatedAt is number
+        && (!('khmerTitle' in data) || (data.khmerTitle is string && data.khmerTitle.size() <= 120))
+        && (!('englishTitle' in data) || (data.englishTitle is string && data.englishTitle.size() <= 120))
+        && (!('genre' in data) || (data.genre is string && data.genre.size() <= 50))
+        && (!('synopsis' in data) || (data.synopsis is string && data.synopsis.size() <= 500))
+        && (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500000))
+        && (!('driveUrl' in data) || (data.driveUrl is string && data.driveUrl.size() <= 500))
+        && (!('driveFolderId' in data) || (data.driveFolderId is string && data.driveFolderId.size() <= 128))
+        && (!('driveViewMode' in data) || data.driveViewMode in ['grid', 'list'])
+        && (!('orderIndex' in data) || data.orderIndex is number)
+        && (!('views' in data) || data.views is number)
+        && (!('episodes' in data) || (data.episodes is list && data.episodes.size() <= 150));
+    }
+
+    function isValidPlan(data) {
+      return data.keys().hasAll(['id', 'name', 'priceUsd', 'durationDays', 'active'])
+        && data.keys().hasOnly(['id', 'name', 'priceUsd', 'durationDays', 'description', 'active', 'popular'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.priceUsd is number && data.priceUsd > 0 && data.priceUsd <= 1000
+        && data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 3650
+        && data.active is bool
+        && (!('description' in data) || (data.description is string && data.description.size() <= 200))
+        && (!('popular' in data) || data.popular is bool);
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['id', 'uid', 'type', 'amountUsd', 'txRef', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'uid', 'userEmail', 'type', 'planId', 'planName', 'durationDays',
+          'amountUsd', 'txRef', 'receiptDataUrl', 'status', 'generatedKey',
+          'createdAt', 'processedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && data.type in ['PLAN', 'TOPUP']
+        && data.amountUsd is number && data.amountUsd > 0 && data.amountUsd <= 5000
+        && data.txRef is string && data.txRef.size() >= 1 && data.txRef.size() <= 120
+        && data.status in ['PENDING', 'APPROVED', 'REJECTED']
+        && data.createdAt is number
+        && (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 160))
+        && (!('planId' in data) || (data.planId is string && data.planId.size() <= 128))
+        && (!('planName' in data) || (data.planName is string && data.planName.size() <= 80))
+        && (!('durationDays' in data) || data.durationDays is number)
+        && (!('receiptDataUrl' in data) || (data.receiptDataUrl is string && data.receiptDataUrl.size() <= 500000))
+        && (!('generatedKey' in data) || (data.generatedKey is string && data.generatedKey.size() <= 64))
+        && (!('processedAt' in data) || data.processedAt is number);
+    }
+
+    function isValidKey(data) {
+      return data.keys().hasAll(['keyCode', 'durationDays', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'keyCode', 'durationDays', 'planId', 'planName', 'status',
+          'issuedToUid', 'issuedToEmail', 'redeemedByUid', 'redeemedByEmail',
+          'createdAt', 'redeemedAt', 'expiresAt'
+        ])
+        && data.keyCode is string && data.keyCode.size() >= 4 && data.keyCode.size() <= 64
+        && data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 3650
+        && data.status in ['UNUSED', 'ACTIVE', 'EXPIRED', 'REVOKED']
+        && data.createdAt is number
+        && (!('planId' in data) || (data.planId is string && data.planId.size() <= 128))
+        && (!('planName' in data) || (data.planName is string && data.planName.size() <= 80))
+        && (!('issuedToUid' in data) || (data.issuedToUid is string && data.issuedToUid.size() <= 128))
+        && (!('issuedToEmail' in data) || (data.issuedToEmail is string && data.issuedToEmail.size() <= 160))
+        && (!('redeemedByUid' in data) || (data.redeemedByUid is string && data.redeemedByUid.size() <= 128))
+        && (!('redeemedByEmail' in data) || (data.redeemedByEmail is string && data.redeemedByEmail.size() <= 160))
+        && (!('redeemedAt' in data) || data.redeemedAt is number)
+        && (!('expiresAt' in data) || data.expiresAt is number);
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['id', 'uid', 'kind', 'amountUsd', 'note', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'userEmail', 'kind', 'amountUsd', 'note', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && data.kind in ['TOPUP', 'PLAN_BUY', 'KEY_REDEEM', 'ADMIN_ADJUST']
+        && data.amountUsd is number
+        && data.note is string && data.note.size() <= 240
+        && data.createdAt is number
+        && (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 160));
+    }
+
+    function isValidLog(data) {
+      return data.keys().hasAll(['id', 'actorEmail', 'action', 'category', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorEmail', 'action', 'category', 'createdAt'])
+        && isValidId(data.id)
+        && data.actorEmail is string && data.actorEmail.size() <= 160
+        && data.action is string && data.action.size() <= 240
+        && data.category in ['folder', 'payment', 'key', 'user', 'settings']
+        && data.createdAt is number;
+    }
+
+    // 1. settings/app — public read; ADMIN write only
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidSettings(incoming());
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // 2. users/{uid} — strict anti-escalation RBAC
+    //    New accounts (including ?ref=CODE invites) MUST start as USER, balance 0, expiresAt 0, banned false.
+    //    Users CANNOT change role, banned, uid, or increase walletBalance directly.
+    //    For maximum production hardening, move Key Redemption & Wallet Purchase to Cloud Functions.
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isSignedIn() && isValidUser(incoming()) && (
+        isAdmin() || (
+          isOwner(uid)
+          && incoming().uid == request.auth.uid
+          && incoming().role == 'USER'
+          && incoming().walletBalance == 0
+          && incoming().expiresAt == 0
+          && incoming().banned == false
+        )
+      );
+      allow update: if isValidId(uid) && isSignedIn() && isValidUser(incoming()) && (
+        isAdmin() || (
+          isOwner(uid)
+          && incoming().uid == existing().uid
+          && incoming().role == existing().role
+          && incoming().banned == existing().banned
+          && incoming().email == existing().email
+          && incoming().createdAt == existing().createdAt
+          && incoming().inviteCode == existing().inviteCode
+          && existing().banned == false
+          && (
+            // Branch A: harmless profile heartbeat
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'lastSeenAt', 'referredBy'])
+            // Branch B: atomic key redemption or wallet self-purchase (balance can ONLY decrease; expiresAt can ONLY increase)
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly(['walletBalance', 'expiresAt', 'lastSeenAt'])
+              && incoming().walletBalance <= existing().walletBalance
+              && incoming().expiresAt >= existing().expiresAt
+            )
+          )
+        )
+      );
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 3. folders/{folderId} — read by authenticated users (published only for non-admin); ADMIN write only
+    match /folders/{folderId} {
+      allow get: if isValidId(folderId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+      allow create, update: if isAdmin() && isValidId(folderId) && isValidFolder(incoming());
+      allow delete: if isAdmin() && isValidId(folderId);
+    }
+
+    // 4. plans/{planId} — public read; ADMIN write only
+    match /plans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(planId) && isValidPlan(incoming());
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    // 5. payments/{paymentId} — users read/create own PENDING payments only; ADMIN approves/rejects
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(paymentId) && isSignedIn() && isValidPayment(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'PENDING'
+        && (!('generatedKey' in incoming()) || incoming().generatedKey == '')
+        && (!('processedAt' in incoming()) || incoming().processedAt == 0);
+      allow update: if isAdmin() && isValidId(paymentId) && isValidPayment(incoming())
+        && incoming().uid == existing().uid;
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    // 6. keys/{keyCode} — ADMIN full CRUD; authenticated user can lookup single code & redeem UNUSED -> ACTIVE
+    //    No public list scraping allowed for non-admins.
+    match /keys/{keyCode} {
+      allow get: if isSignedIn() && keyCode.size() >= 4 && keyCode.size() <= 64;
+      allow list: if isAdmin() || (isSignedIn() && existing().redeemedByUid == request.auth.uid);
+      allow create, delete: if isAdmin() && isValidKey(incoming());
+      allow update: if isValidKey(incoming()) && (
+        isAdmin() || (
+          isSignedIn()
+          && existing().status == 'UNUSED'
+          && incoming().status == 'ACTIVE'
+          && incoming().keyCode == existing().keyCode
+          && incoming().durationDays == existing().durationDays
+          && incoming().createdAt == existing().createdAt
+          && incoming().redeemedByUid == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'redeemedByUid', 'redeemedByEmail', 'redeemedAt', 'expiresAt'
+          ])
+        )
+      );
+    }
+
+    // 7. transactions/{txId} — users read own; users may only record PLAN_BUY (<=0) or KEY_REDEEM (0)
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(txId) && isSignedIn() && isValidTransaction(incoming()) && (
+        isAdmin() || (
+          incoming().uid == request.auth.uid
+          && (
+            (incoming().kind == 'KEY_REDEEM' && incoming().amountUsd == 0)
+            || (incoming().kind == 'PLAN_BUY' && incoming().amountUsd < 0)
+          )
+        )
+      );
+      allow update, delete: if false;
+    }
+
+    // 8. activityLogs/{logId} — ADMIN only
+    match /activityLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

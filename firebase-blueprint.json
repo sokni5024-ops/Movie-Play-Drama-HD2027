@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global branding, announcement banner, maintenance mode, and KHQR payment settings.",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "logoUrl": { "type": "string", "maxLength": 500000 },
+        "logoText": { "type": "string", "maxLength": 12 },
+        "announcement": { "type": "string", "maxLength": 300 },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 300 },
+        "khqrImageUrl": { "type": "string", "maxLength": 500000 },
+        "khqrAccountName": { "type": "string", "maxLength": 80 },
+        "khqrBankName": { "type": "string", "maxLength": 80 },
+        "khqrAccountNumber": { "type": "string", "maxLength": 40 },
+        "defaultLanguage": { "type": "string", "enum": ["km", "en"] },
+        "defaultTheme": { "type": "string", "enum": ["dark", "light"] },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["appName", "maintenanceMode", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account, RBAC role, wallet balance, anti-tamper expiresAt, ban state, and referral info.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "walletBalance": { "type": "number" },
+        "expiresAt": { "type": "number" },
+        "banned": { "type": "boolean" },
+        "inviteCode": { "type": "string", "maxLength": 32 },
+        "referredBy": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "number" },
+        "lastSeenAt": { "type": "number" }
+      },
+      "required": ["uid", "email", "displayName", "role", "walletBalance", "expiresAt", "banned", "inviteCode", "createdAt"]
+    },
+    "DramaFolder": {
+      "title": "DramaFolder",
+      "description": "Khmer drama folder backed by a public Google Drive folder link and/or episode preview links.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "khmerTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "englishTitle": { "type": "string", "maxLength": 120 },
+        "genre": { "type": "string", "maxLength": 50 },
+        "synopsis": { "type": "string", "maxLength": 500 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500000 },
+        "driveUrl": { "type": "string", "maxLength": 500 },
+        "driveFolderId": { "type": "string", "maxLength": 128 },
+        "driveViewMode": { "type": "string", "enum": ["grid", "list"] },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "orderIndex": { "type": "number" },
+        "views": { "type": "number" },
+        "episodes": { "type": "array" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "title", "driveFolderId", "featured", "published", "createdAt", "updatedAt"]
+    },
+    "PricingPlan": {
+      "title": "PricingPlan",
+      "description": "Subscription pricing plan managed by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "priceUsd": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "description": { "type": "string", "maxLength": 200 },
+        "active": { "type": "boolean" },
+        "popular": { "type": "boolean" }
+      },
+      "required": ["id", "name", "priceUsd", "durationDays", "active"]
+    },
+    "PaymentSubmission": {
+      "title": "PaymentSubmission",
+      "description": "Pending, approved, or rejected KHQR payment receipt submission.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "type": { "type": "string", "enum": ["PLAN", "TOPUP"] },
+        "planId": { "type": "string", "maxLength": 128 },
+        "planName": { "type": "string", "maxLength": 80 },
+        "durationDays": { "type": "number" },
+        "amountUsd": { "type": "number" },
+        "txRef": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "receiptDataUrl": { "type": "string", "maxLength": 500000 },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "generatedKey": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "number" },
+        "processedAt": { "type": "number" }
+      },
+      "required": ["id", "uid", "type", "amountUsd", "txRef", "status", "createdAt"]
+    },
+    "LicenseKey": {
+      "title": "LicenseKey",
+      "description": "Unique license key matched to plan duration.",
+      "type": "object",
+      "properties": {
+        "keyCode": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "durationDays": { "type": "number" },
+        "planId": { "type": "string", "maxLength": 128 },
+        "planName": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["UNUSED", "ACTIVE", "EXPIRED", "REVOKED"] },
+        "issuedToUid": { "type": "string", "maxLength": 128 },
+        "issuedToEmail": { "type": "string", "maxLength": 160 },
+        "redeemedByUid": { "type": "string", "maxLength": 128 },
+        "redeemedByEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "number" },
+        "redeemedAt": { "type": "number" },
+        "expiresAt": { "type": "number" }
+      },
+      "required": ["keyCode", "durationDays", "status", "createdAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Wallet and subscription transaction ledger.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "kind": { "type": "string", "enum": ["TOPUP", "PLAN_BUY", "KEY_REDEEM", "ADMIN_ADJUST"] },
+        "amountUsd": { "type": "number" },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "uid", "kind", "amountUsd", "note", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Admin audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "enum": ["folder", "payment", "key", "user", "settings"] },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "actorEmail", "action", "category", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/app": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Global application branding and maintenance settings."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing role, walletBalance, expiresAt, banned, and referredBy."
+    },
+    "/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/DramaFolder" },
+      "description": "Drama folders catalog."
+    },
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/PricingPlan" },
+      "description": "Subscription pricing plans."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentSubmission" },
+      "description": "KHQR payment submissions."
+    },
+    "/keys/{keyCode}": {
+      "schema": { "$ref": "#/entities/LicenseKey" },
+      "description": "Auto-generated and manual license keys."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Wallet and subscription transaction ledger."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Administrative activity audit log."
+    }
+  }
+}
